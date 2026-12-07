@@ -650,3 +650,4 @@ Using this script means accepting the above.
 ## Licence
 
 MIT
+
