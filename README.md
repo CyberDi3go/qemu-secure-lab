@@ -3,18 +3,26 @@
 Laboratorio QEMU/KVM endurecido para Arch Linux
 Hardened QEMU/KVM lab for Arch Linux
 
+**Versión actual / Current version: 2.1.0**
+
+| Script | Idioma / Language | Redes / Networks |
+|---|---|---|
+| [`qemu-secure-lab-2.1.0.sh`](qemu-secure-lab-2.1.0.sh) | Español o English (se elige al arrancar / chosen at start) | `lab-nat` · `lab-libre`/`lab-open` · `lab-aislada`/`lab-isolated` (el idioma de la primera instalación fija los nombres / the first install's language fixes the names) |
+
+Versiones anteriores conservadas en el repositorio / Previous versions kept in the repository:
+
 | Script | Idioma / Language | Redes / Networks |
 |---|---|---|
 | [`qemu-secure-lab-1.0.1-ES.sh`](qemu-secure-lab-1.0.1-ES.sh) | Español | `lab-libre` · `lab-nat` · `lab-aislada` |
 | [`qemu-secure-lab-1.0.1-EN.sh`](qemu-secure-lab-1.0.1-EN.sh) | English | `lab-open` · `lab-nat` · `lab-isolated` |
+| [`qemu-secure-lab-1.0.0-ES.sh`](qemu-secure-lab-1.0.0-ES.sh) | Español | `lab-libre` · `lab-nat` · `lab-aislada` |
+| [`qemu-secure-lab-1.0.0-EN.sh`](qemu-secure-lab-1.0.0-EN.sh) | English | `lab-open` · `lab-nat` · `lab-isolated` |
 
 ### [Español](#español)
 
-Dos ediciones del mismo script. Cambian los mensajes y el nombre de las redes;
-las reglas son idénticas.
-
-> **No instales las dos.** Comparten fichero de estado, tabla nftables, helper
-> y perfil AppArmor. La edición inglesa aborta si detecta la española.
+A partir de la 2.1.0 hay un solo script bilingüe. El idioma se elige al
+arrancar (o con `--lang es|en`). Los nombres de las redes los fija el idioma
+de la primera instalación y se mantienen después.
 
 > **Herramienta defensiva, publicada con fines educativos. Sin garantía y bajo
 > tu propia responsabilidad.** Ver
@@ -23,12 +31,9 @@ las reglas son idénticas.
 
 ### [English](#english)
 
-Two editions of the same script. Messages and network names differ; the rules
-are identical.
-
-> **Do not install both.** They share the same state file, nftables table,
-> helper and AppArmor profile. The English edition aborts if it finds the
-> Spanish one.
+From 2.1.0 there is a single bilingual script. The language is chosen when it
+starts (or with `--lang es|en`). Network names are fixed by the language of
+the first install and kept from then on.
 
 > **Defensive tool, published for educational purposes. No warranty, use at
 > your own risk.** See [purpose and intended use](#purpose-and-intended-use)
@@ -49,6 +54,28 @@ aislamiento y salida a internet controlada. Todo reversible.
 > **Sin garantía de ningún tipo.** Modifica el cortafuegos, la línea de arranque
 > del kernel y la configuración de libvirt. Léete el
 > [aviso de responsabilidad](#aviso-de-responsabilidad) antes de ejecutarlo.
+
+---
+
+## Novedades de la 2.1.0
+
+- Un solo script bilingüe: el idioma se elige al arrancar o con `--lang es|en`
+- Si ya hay QEMU/libvirt (puestos a mano o por la 1.0.x), los detecta y ofrece
+  corregirlos y blindarlos (`repair`), reinstalar limpio o quitarlos del todo
+- Las VMs con salida pueden ir por un *exit node* de Tailscale (solo a
+  internet pública; LAN, tailnet y el resto siguen bloqueados)
+- Los discos viven en el pool `default`, para que virt-manager cree las VMs
+  nuevas en `~/VMs/QEMU`. Los que queden en `/var/lib/libvirt/images` se
+  mueven ahí, con la VM apagada y su definición actualizada
+- Antes de quitar nada, copia definiciones, snapshots, NVRAM y TPM en
+  `/var/backups/qemu-secure-lab`
+- Aceleración 3D opcional en el perfil AppArmor: `3d` / `no3d`
+- El DNS del laboratorio usa Quad9, nunca el resolutor del host (así se evita
+  filtrar nombres de la tailnet por MagicDNS)
+- Órdenes nuevas: `repair`, `reinstall`, `remove` (sigue valiendo `uninstall`),
+  `--soft`, `-y` / `--yes`
+- El formato de estado pasa a 6; una instalación 1.0.x (formato 5) se puede
+  tomar y actualizar
 
 ---
 
@@ -94,12 +121,13 @@ cada persona le dé es responsabilidad exclusiva de esa persona.
 ## Instalación
 
 ```bash
-chmod +x qemu-secure-lab-1.0.1-ES.sh
-./qemu-secure-lab-1.0.1-ES.sh
+chmod +x qemu-secure-lab-2.1.0.sh
+./qemu-secure-lab-2.1.0.sh
 ```
 
 Se ejecuta varias veces. Cada pasada avanza desde donde quedó la anterior y no
-rehace lo ya hecho.
+rehace lo ya hecho. Si el equipo ya tiene QEMU/libvirt, lista lo que ha
+encontrado y ofrece quitarlo, tomarlo y blindarlo, o reinstalar limpio.
 
 | Pasada | Qué hace |
 |---|---|
@@ -141,18 +169,27 @@ vmnet off-all       # corta a todas
 Se aplica sobre la MAC en caliente, sin reiniciar la VM, y persiste entre
 arranques del host. Retirar el permiso quita también la resolución DNS.
 
+Si el host usa un *exit node* de Tailscale, las VMs con permiso de salida
+también salen por él, solo hacia internet pública.
+
 ### Otras órdenes
 
 ```
+repair            toma la instalación que haya, la corrige y la blinda
+reinstall         la elimina por completo e instala limpio
 status            configuración registrada
 verify            comprueba qué está activo en el kernel
 enforce           fuerza el bloqueo de AppArmor
 complain          devuelve el perfil a modo registro
-uninstall         revierte todo y desinstala los paquetes
-uninstall --soft  revierte solo la configuración
+3d | no3d         pone o quita la aceleración 3D del perfil
+remove            revierte todo y desinstala los paquetes
+remove --soft     revierte solo la configuración
+--lang es|en      idioma, sin preguntar
+-y, --yes         no pide confirmación
 ```
 
-`uninstall` no toca discos, ISOs ni definiciones de VM.
+`remove` (también `uninstall`) no toca discos, ISOs ni definiciones de VM.
+Antes de quitar nada copia definiciones, snapshots, NVRAM y TPM.
 
 ---
 
@@ -240,7 +277,7 @@ Casi siempre es AppArmor bloqueando una ruta nueva (USB, carpeta compartida,
 un disco fuera de `~/VMs/QEMU`, instantáneas externas).
 
 ```bash
-./qemu-secure-lab-1.0.1-ES.sh complain
+./qemu-secure-lab-2.1.0.sh complain
 sudo journalctl -k --since '-5 min' \
   | grep -E 'apparmor="(DENIED|ALLOWED)"' | grep qemu-lab
 ```
@@ -254,12 +291,15 @@ Añade las rutas legítimas al final de
 ## Desinstalación
 
 ```bash
-./qemu-secure-lab-1.0.1-ES.sh uninstall
+./qemu-secure-lab-2.1.0.sh remove
 ```
+
+(`uninstall` sigue funcionando como alias.)
 
 Revierte cortafuegos, redes, pools, ACL, perfil AppArmor y línea de kernel, y
 desinstala los paquetes del laboratorio. Nunca borra discos `.qcow2`, ISOs ni
-definiciones de VM. Con `--soft` deja QEMU instalado.
+definiciones de VM. Antes de quitar nada copia definiciones, snapshots, NVRAM
+y TPM en `/var/backups/qemu-secure-lab`. Con `--soft` deja QEMU instalado.
 
 Si se tocó la línea de kernel, hay que reiniciar para completar la reversión.
 
@@ -316,11 +356,32 @@ Sets up a virtualisation environment for security practice: unprivileged QEMU,
 a dedicated AppArmor profile, three networks with different isolation levels
 and controlled internet access. Fully reversible.
 
-> Script output and inline comments are in Spanish.
-
 > **No warranty of any kind.** It modifies your firewall, kernel command line
 > and libvirt configuration. Read the [disclaimer](#disclaimer) before running
 > it.
+
+---
+
+## What's new in 2.1.0
+
+- A single bilingual script: the language is chosen at start or with
+  `--lang es|en`
+- If QEMU/libvirt is already there (set up by hand or by 1.0.x), it lists what
+  it found and offers to take it over and harden it (`repair`), reinstall
+  clean, or remove it completely
+- VMs with access may leave through a Tailscale exit node (public internet
+  only; LAN, the tailnet and the rest stay blocked)
+- Disks live in the `default` pool, so virt-manager creates new VMs in
+  `~/VMs/QEMU`. Disks left in `/var/lib/libvirt/images` are moved there, with
+  the VM shut down and its definition updated
+- Before removing anything, it copies VM definitions, snapshots, NVRAM and
+  TPM state to `/var/backups/qemu-secure-lab`
+- Optional 3D acceleration in the AppArmor profile: `3d` / `no3d`
+- Lab DNS uses Quad9, never the host resolver (so Tailscale MagicDNS names
+  cannot leak into a VM)
+- New commands: `repair`, `reinstall`, `remove` (`uninstall` still works),
+  `--soft`, `-y` / `--yes`
+- State format 6; a 1.0.x install (format 5) can be taken over and upgraded
 
 ---
 
@@ -365,12 +426,14 @@ so. How any given person uses it is that person's sole responsibility.
 ## Install
 
 ```bash
-chmod +x qemu-secure-lab-1.0.1-EN.sh
-./qemu-secure-lab-1.0.1-EN.sh
+chmod +x qemu-secure-lab-2.1.0.sh
+./qemu-secure-lab-2.1.0.sh
 ```
 
 Run it more than once. Each pass picks up where the last one stopped and never
-redoes finished work.
+redoes finished work. If the machine already has QEMU/libvirt, it lists what
+it found and offers to remove it, take it over and harden it, or reinstall
+clean.
 
 | Pass | What happens |
 |---|---|
@@ -412,18 +475,28 @@ vmnet off-all       # cut everyone off
 Applied to the MAC at runtime, no VM restart, and it survives host reboots.
 Revoking access also removes DNS resolution.
 
+If the host is using a Tailscale exit node, VMs with access go through it as
+well, to the public internet only.
+
 ### Other commands
 
 ```
+repair            take over whatever setup is there, fix it and harden it
+reinstall         remove it completely and install clean
 status            recorded configuration
 verify            checks what is actually active in the kernel
 enforce           force AppArmor into enforce mode
 complain          put the profile back into complain mode
-uninstall         revert everything and remove the packages
-uninstall --soft  revert configuration only
+3d | no3d         add or remove the 3D acceleration rules
+remove            revert everything and remove the packages
+remove --soft     revert configuration only
+--lang es|en      language, without asking
+-y, --yes         no confirmation prompts
 ```
 
-`uninstall` never touches disks, ISOs or VM definitions.
+`remove` (also `uninstall`) never touches disks, ISOs or VM definitions.
+Before removing anything it copies definitions, snapshots, NVRAM and TPM
+state.
 
 ---
 
@@ -511,7 +584,7 @@ It is almost always AppArmor blocking a new path (USB, shared folder, a disk
 outside `~/VMs/QEMU`, external snapshots).
 
 ```bash
-./qemu-secure-lab-1.0.1-EN.sh complain
+./qemu-secure-lab-2.1.0.sh complain
 sudo journalctl -k --since '-5 min' \
   | grep -E 'apparmor="(DENIED|ALLOWED)"' | grep qemu-lab
 ```
@@ -525,12 +598,16 @@ Add the legitimate paths to the end of
 ## Uninstall
 
 ```bash
-./qemu-secure-lab-1.0.1-EN.sh uninstall
+./qemu-secure-lab-2.1.0.sh remove
 ```
+
+(`uninstall` still works as an alias.)
 
 Reverts firewall, networks, pools, ACLs, AppArmor profile and kernel command
 line, then removes the lab packages. It never deletes `.qcow2` disks, ISOs or
-VM definitions. Use `--soft` to keep QEMU installed.
+VM definitions. Before removing anything it copies definitions, snapshots,
+NVRAM and TPM state to `/var/backups/qemu-secure-lab`. Use `--soft` to keep
+QEMU installed.
 
 Reboot to finish the revert if the kernel command line was modified.
 
